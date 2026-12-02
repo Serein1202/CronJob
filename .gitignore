@@ -1,0 +1,13 @@
+# Cloudflare Workers / Wrangler 本地缓存与状态（含会话缓存、D1/KV/R2 本地模拟状态）
+.wrangler/
+node_modules/
+
+# Wrangler dev 临时产物
+wrangler.toml.bak
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# WorkBuddy 本地记忆（不进仓库）
+.workbuddy/

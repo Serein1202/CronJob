@@ -1,0 +1,40 @@
+name: Deploy to Cloudflare Workers
+
+# 推送到 main 即自动跑自测并部署；也可以在 Actions 页面手动触发。
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# 同一分支只保留最新一次部署，连推多次时中间那次会被取消
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22' # node:sqlite 需要 >= 22.5
+
+      - name: 自测（cron 解析 / 时区 / 夏令时 / 性能护栏）
+        run: node temp/test/cron.selftest.mjs
+
+      - name: 检查部署密钥是否已配置
+        id: check
+        run: |
+          if [ -z "${{ secrets.CLOUDFLARE_API_TOKEN }}" ]; then
+            echo "::warning::未配置 CLOUDFLARE_API_TOKEN，本次跳过部署（push 后不会自动上线）"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 部署 Worker
+        if: steps.check.outputs.skip != 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 8b751d571c7687b1c8ab2b918a3dd6d9
+        run: npx --yes wrangler@4.134.0 deploy

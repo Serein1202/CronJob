@@ -1,0 +1,26 @@
+name = "cronflare"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+# 顶层键必须写在所有 [table] 之前，否则会被解析进上一个表里
+# 保持 true：部署后可直接用 https://cronflare.<你的子域>.workers.dev 访问
+workers_dev = true
+
+# 每分钟唤醒一次调度器，扫描到期任务
+[triggers]
+crons = ["* * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "cronflare"
+database_id = "423dcaf4-13f8-4883-9891-b139a6b6b5b7"
+
+# 前端静态资源与 Worker 同域：有对应文件的路径由平台直接返回，
+# 没有静态文件的路径（如 /api/*）才进入 Worker 脚本。
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[vars]
+APP_NAME = "cronflare"
+# 邮件通知可选：wrangler secret put RESEND_API_KEY

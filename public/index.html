@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>cronflare · 定时任务控制台</title>
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<div id="app">
+  <!-- 登录视图 -->
+  <section id="auth-view" class="auth-wrap hidden">
+    <div class="auth-card">
+      <h1>cronflare</h1>
+      <p class="muted">自用版 cron-job.org · Cloudflare Workers</p>
+      <div class="tabs">
+        <button class="tab active" data-mode="login">登录</button>
+        <button class="tab" data-mode="register">注册</button>
+      </div>
+      <form id="auth-form">
+        <label>邮箱<input type="email" id="email" autocomplete="username" required /></label>
+        <label>密码<input type="password" id="password" autocomplete="current-password" minlength="8" required /></label>
+        <button type="submit" class="primary" id="auth-submit">登录</button>
+        <p class="error" id="auth-error"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- 主视图 -->
+  <section id="main-view" class="hidden">
+    <header class="topbar">
+      <div class="brand">cronflare</div>
+      <div class="spacer"></div>
+      <span class="muted" id="who"></span>
+      <button id="logout" class="ghost">退出</button>
+    </header>
+
+    <div class="stats" id="stats"></div>
+
+    <div class="toolbar">
+      <h2>定时任务</h2>
+      <div class="spacer"></div>
+      <button id="refresh" class="ghost">刷新</button>
+      <button id="new-job" class="primary">新建任务</button>
+    </div>
+
+    <p class="main-error" id="main-error"></p>
+
+    <div class="table-wrap">
+      <table id="jobs-table">
+        <thead>
+          <tr>
+            <th>启用</th><th>标题 / URL</th><th>调度</th><th>状态</th>
+            <th>上次执行</th><th>下次执行</th><th>近 7 日</th><th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="jobs-body"></tbody>
+      </table>
+      <p class="empty hidden" id="jobs-empty">还没有任务，点右上角「新建任务」开始。</p>
+    </div>
+  </section>
+
+  <!-- 编辑弹窗 -->
+  <div class="modal hidden" id="job-modal">
+    <div class="modal-box wide">
+      <div class="modal-head">
+        <h3 id="job-modal-title">新建任务</h3>
+        <button class="ghost close" data-close="job-modal">×</button>
+      </div>
+      <form id="job-form" class="grid">
+        <input type="hidden" id="f-jobid" />
+        <label class="col-2">标题<input id="f-title" placeholder="例如：签到 / 保活 / 每日报表" /></label>
+        <label class="col-2">URL<input id="f-url" placeholder="https://example.com/api/ping" required /></label>
+        <label>请求方法
+          <select id="f-method">
+            <option>GET</option><option>POST</option><option>PUT</option>
+            <option>PATCH</option><option>DELETE</option><option>HEAD</option>
+          </select>
+        </label>
+        <label>超时（毫秒）<input id="f-timeout" type="number" min="1000" max="30000" step="1000" value="30000" /></label>
+        <label class="row-check col-2"><input type="checkbox" id="f-follow" checked /> 跟随重定向（关闭后 3xx 不再跳转，仍记为成功）</label>
+        <label class="col-2">请求头（JSON）
+          <textarea id="f-headers" rows="3" placeholder='{"User-Agent":"cronflare/1.0"}'></textarea>
+        </label>
+        <label class="col-2">请求体
+          <textarea id="f-body" rows="3" placeholder='{"key":"value"}'></textarea>
+        </label>
+        <label class="col-2">调度表达式（分 时 日 月 周）
+          <input id="f-schedule" list="schedule-presets" value="0 * * * *" required />
+          <datalist id="schedule-presets">
+            <option value="* * * * *">每分钟</option>
+            <option value="*/5 * * * *">每 5 分钟</option>
+            <option value="*/30 * * * *">每 30 分钟</option>
+            <option value="0 * * * *">每小时整点</option>
+            <option value="0 9 * * *">每天 09:00</option>
+            <option value="0 9 * * 1">每周一 09:00</option>
+            <option value="0 9 1 * *">每月 1 日 09:00</option>
+          </datalist>
+        </label>
+        <label>时区<input id="f-timezone" value="Asia/Shanghai" /></label>
+        <p class="hint col-2" id="schedule-preview">—</p>
+        <label class="row-check col-2"><input type="checkbox" id="f-auth" /> 使用 Basic 认证</label>
+        <label>用户名<input id="f-auth-user" /></label>
+        <label>密码<input id="f-auth-pass" type="password" placeholder="留空表示不修改" /></label>
+        <label class="col-2">通知 Webhook（失败时 POST JSON）<input id="f-webhook" placeholder="https://…" /></label>
+        <label class="row-check"><input type="checkbox" id="f-notify-failure" /> 失败通知</label>
+        <label class="row-check"><input type="checkbox" id="f-notify-success" /> 恢复通知</label>
+        <label>连续失败次数阈值<input id="f-fail-count" type="number" min="1" max="50" value="3" /></label>
+        <label>通知邮箱（可选）<input id="f-notify-email" placeholder="me@example.com" /></label>
+        <div class="col-2 form-foot">
+          <span class="error" id="job-error"></span>
+          <div class="spacer"></div>
+          <button type="button" class="ghost" data-close="job-modal">取消</button>
+          <button type="submit" class="primary">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 历史弹窗 -->
+  <div class="modal hidden" id="history-modal">
+    <div class="modal-box wide">
+      <div class="modal-head">
+        <h3 id="history-title">执行历史</h3>
+        <button class="ghost close" data-close="history-modal">×</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>时间</th><th>状态</th><th>HTTP</th><th>耗时</th><th>详情</th></tr></thead>
+          <tbody id="history-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>

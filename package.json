@@ -1,0 +1,13 @@
+{
+  "name": "cronflare",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "自用版 cron-job.org，跑在 Cloudflare Workers + D1",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:init": "wrangler d1 execute cronflare --remote --file=schema.sql",
+    "db:init:local": "wrangler d1 execute cronflare --local --file=schema.sql"
+  }
+}
