@@ -1,4 +1,5 @@
-name = "cronflare"
+# wrangler.toml
+name = 'cronjob'
 main = "src/index.js"
 compatibility_date = "2025-01-01"
 
