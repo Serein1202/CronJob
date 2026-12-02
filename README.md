@@ -38,13 +38,13 @@ cronflare/
 
 ## 部署（GitHub → Cloudflare Workers 上线）
 
-> 以下步骤按顺序执行，每一步完成后才可进入下一步。所有命令均在 `cronflare` 根目录下执行。
+> 以下步骤按顺序执行，每一步完成后才可进入下一步。所有命令均在仓库根目录（本仓库为 `CronJob`）下执行。
 
 ### 0. 克隆仓库到本地
 
 ```bash
-git clone <你的 GitHub 仓库地址>
-cd cronflare
+git clone https://github.com/Serein1202/CronJob.git
+cd CronJob
 ```
 
 ### 1. 安装 Wrangler CLI
@@ -122,6 +122,17 @@ if (!REGISTER_OPEN) return bad('暂不接受新用户注册', 403);
 ```
 
 方法二：直接在 Cloudflare 控制台将该 Worker 设为私有（Settings → Access Rules / 限制 IP 白名单）。
+
+### 8. 配置自动部署（可选，推荐）
+
+仓库内置 `.github/workflows/deploy.yml`：推送到 `main` 即自动跑自测并部署，无需本地 wrangler。启用只需配一个 Secret：
+
+1. 生成 API Token：Cloudflare 控制台 → My Profile → API Tokens → Create Token → 选 **Edit Cloudflare Workers** 模板即可（自定义则需 `Account / Workers Scripts / Edit` + `Account / D1 / Edit`）。
+2. 仓库 → Settings → Secrets and variables → Actions → New repository secret，名称 **`CLOUDFLARE_API_TOKEN`**，值为上一步的 Token。
+3. 之后 `git push origin main` 即自动上线；也可以在 Actions 页面点 **Run workflow** 手动触发。
+
+> 未配置该 Secret 时工作流不会报错，只会打一条 warning 并跳过部署（防止误以为已上线）。
+> `wrangler.toml` 里的 `database_id` 与 workflow 里的 `CLOUDFLARE_ACCOUNT_ID` 已在仓库中固定，换账号部署时需同步改这两处。
 
 ### 常见报错排查
 
